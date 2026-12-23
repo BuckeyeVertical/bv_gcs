@@ -1,82 +1,58 @@
-import { useRef, useState } from 'react';
-import { requestReturnHome } from '../net/client';
+import { useEffect, useRef, useState } from 'react';
+import { press } from '../net/client';
 import { useGcsStore } from '../store/useGcsStore';
 
 const KNOB_PX = 40;
 const COMPLETE_AT = 0.94;
+/** How long the knob stays at the end waiting for the server to say it's pressed, before springing back. */
+const CONFIRM_MS = 2000;
 
 export function ReturnHomeSlider() {
   const connected = useGcsStore((s) => s.connected);
+  const returning = useGcsStore((s) => s.state !== null
+    && (s.state.mission_state === 'return' || s.state.pressed.includes('return_home')));
   const trackRef = useRef<HTMLDivElement>(null);
-  const progressRef = useRef(0);
-  const [progress, setProgress] = useState(0);
+  const [dragged, setDragged] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [accepted, setAccepted] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
 
-  const disabled = !connected || busy || accepted;
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => setSent(false), CONFIRM_MS);
+    return () => clearTimeout(timer);
+  }, [sent]);
 
-  function updateProgress(clientX: number) {
-    const rect = trackRef.current?.getBoundingClientRect();
-    if (!rect) return 0;
-    const usable = Math.max(1, rect.width - KNOB_PX);
-    const next = Math.max(0, Math.min(1, (clientX - rect.left - KNOB_PX / 2) / usable));
-    progressRef.current = next;
-    setProgress(next);
-    return next;
-  }
+  const disabled = !connected || returning || sent;
+  const progress = returning || sent ? 1 : dragged;
 
-  function reset() {
-    progressRef.current = 0;
-    setProgress(0);
+  function positionOf(event: React.PointerEvent) {
+    const rect = trackRef.current!.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (event.clientX - rect.left - KNOB_PX / 2) / (rect.width - KNOB_PX)));
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (disabled) return;
-    const rect = trackRef.current?.getBoundingClientRect();
-    // A tap near the far end must not trigger an emergency action: the drag has
-    // to begin on the handle at the left edge.
-    if (!rect || event.clientX > rect.left + KNOB_PX + 10) return;
+    const rect = trackRef.current!.getBoundingClientRect();
+    // A tap near the far end must not send the drone home: the drag has to begin on the knob.
+    if (disabled || event.clientX > rect.left + KNOB_PX + 10) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    setMessage(null);
     setDragging(true);
-    updateProgress(event.clientX);
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (dragging) updateProgress(event.clientX);
+    if (dragging) setDragged(positionOf(event));
   }
 
-  async function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
-    if (!dragging) return;
-    const completed = updateProgress(event.clientX) >= COMPLETE_AT;
-    setDragging(false);
-    if (!completed) {
-      reset();
-      return;
+  function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    if (dragging && positionOf(event) >= COMPLETE_AT) {
+      press('return_home');
+      setSent(true);
     }
-
-    progressRef.current = 1;
-    setProgress(1);
-    setBusy(true);
-    setMessage('Sending AUTO.RTL…');
-    try {
-      const ack = await requestReturnHome();
-      if (!ack.accepted) throw new Error(ack.message);
-      setAccepted(true);
-      setMessage('PX4 accepted AUTO.RTL');
-    } catch (error) {
-      reset();
-      setMessage(error instanceof Error ? error.message : 'RTL request failed');
-    } finally {
-      setBusy(false);
-    }
+    letGo();
   }
 
-  function onPointerCancel() {
+  function letGo() {
     setDragging(false);
-    if (!busy && !accepted) reset();
+    setDragged(0);
   }
 
   return (
@@ -87,7 +63,7 @@ export function ReturnHomeSlider() {
       <div
         ref={trackRef}
         role="slider"
-        aria-label="Slide fully to command return to home"
+        aria-label="Slide all the way to send the drone home"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
@@ -98,27 +74,22 @@ export function ReturnHomeSlider() {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
+        onPointerCancel={letGo}
       >
         <div
           className="absolute inset-y-0 left-0 bg-accent-red/25"
           style={{ width: `calc(${progress * 100}% + ${KNOB_PX * (1 - progress)}px)` }}
         />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-11 font-mono text-[10px] font-bold uppercase tracking-wider text-ink-primary">
-          {accepted ? 'Returning home' : busy ? 'Commanding RTL…' : connected ? 'Slide to RTL →' : 'Link unavailable'}
+          {!connected ? 'Link unavailable' : returning ? 'Returning home' : sent ? 'Sending…' : 'Slide home →'}
         </div>
         <div
           className="pointer-events-none absolute inset-y-0 flex w-10 items-center justify-center bg-accent-red text-lg font-bold text-white"
           style={{ left: `calc(${progress * 100}% - ${progress * KNOB_PX}px)` }}
         >
-          {accepted ? '✓' : '›'}
+          {returning ? '✓' : '›'}
         </div>
       </div>
-      {message && (
-        <div className={'font-mono text-[10px] ' + (accepted ? 'text-accent-green' : 'text-accent-amber')}>
-          {message}
-        </div>
-      )}
     </section>
   );
 }

@@ -3,23 +3,17 @@ import type { ConfirmClass } from '../net/types';
 import { useGcsStore } from '../store/useGcsStore';
 
 /**
- * Live view of filtering_node's M-of-N confirmation window.
+ * Which of the last few frames each target was seen in.
  *
- * Shows the window itself rather than a progress bar, because the shape of the
- * misses is the diagnostic: `[on][off][on]` is a flickering detector, while
- * `[off][off][off]` on an object you can plainly see in the feed is a detector that
- * is not firing at all. A 1/3-2/3-3/3 counter would hide that distinction.
- *
- * Hits do not have to be consecutive, so the boxes are deliberately not drawn as
- * a sequence that "resets".
+ * It shows the frames themselves instead of a count, because the pattern says what's wrong: on, off, on is a
+ * detector that flickers, and all off with the target plainly in the video is one that isn't finding it at all.
  */
 export function ConfirmationPanel() {
-  const win = useGcsStore((s) => s.confirmWindow);
-  const missionState = useGcsStore((s) => s.missionState);
+  const win = useGcsStore((s) => s.state?.confirm_window);
+  const missionState = useGcsStore((s) => s.state?.mission_state);
 
-  // filtering_node only advances the window during scan, so anything shown outside
-  // it is a leftover. Say that rather than display a frozen window as if it were live.
-  const scanning = missionState?.toLowerCase() === 'scan';
+  // Targets are only looked for during the scan, so outside it the window is an old one and is dimmed.
+  const scanning = missionState === 'scan';
 
   return (
     <section className="border border-bg-border bg-bg-panel p-4 space-y-3">
@@ -41,7 +35,7 @@ export function ConfirmationPanel() {
       ) : (
         <div className="space-y-2">
           {win.classes.map((c) => (
-            <ClassRow key={c.class_id} cls={c} slots={win.window}
+            <ClassRow key={c.name} cls={c} slots={win.window}
                       required={win.required} stale={!scanning} />
           ))}
         </div>

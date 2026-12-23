@@ -2,19 +2,13 @@ import { useGcsStore } from '../store/useGcsStore';
 import { segmentFraction } from '../lib/geo';
 
 export function PathProgressPanel() {
-  const progress = useGcsStore((s) => s.pathProgress);
-  const fix = useGcsStore((s) => s.droneFix);
-  const state = useGcsStore((s) => s.missionState);
-  const canInterpolate = progress?.target !== null && fix &&
-    progress?.segment_start && progress.segment_end &&
-    state !== 'deliver' && state !== 'deploy' && state !== 'return';
-  const between = canInterpolate
-    ? segmentFraction(
-        fix.latitude,
-        fix.longitude,
-        progress.segment_start!,
-        progress.segment_end!,
-      )
+  const progress = useGcsStore((s) => s.state?.path_progress);
+  const drone = useGcsStore((s) => s.state?.drone);
+  const missionState = useGcsStore((s) => s.state?.mission_state);
+  // It leaves the path to deliver and to go home.
+  const onPath = missionState !== 'deliver' && missionState !== 'return';
+  const between = onPath && drone && progress?.segment_start && progress.segment_end
+    ? segmentFraction(drone.lat, drone.lon, progress.segment_start, progress.segment_end)
     : 0;
   const percent = progress && progress.total > 0
     ? Math.round(((progress.completed + between) / progress.total) * 100)

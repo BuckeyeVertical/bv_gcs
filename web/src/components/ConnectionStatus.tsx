@@ -1,5 +1,4 @@
 import clsx from 'clsx';
-import { WS_URL } from '../net/client';
 import { useGcsStore } from '../store/useGcsStore';
 
 export function ConnectionStatus() {
@@ -17,7 +16,7 @@ export function ConnectionStatus() {
       <span className={connected ? 'text-ink-muted' : 'text-accent-red'}>
         {connected ? 'GCS LINK' : 'DISCONNECTED'}
       </span>
-      <span className="text-ink-dim">{WS_URL}</span>
+      <span className="text-ink-dim">{location.host}</span>
     </div>
   );
 }

@@ -1,37 +1,39 @@
-import type { RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import clsx from 'clsx';
+import { playVideo } from '../net/video';
 import { useGcsStore } from '../store/useGcsStore';
 
 /**
- * Live feed for debugging: is the camera alive, pointed where we think, and exposed
- * sanely.
+ * The live picture, for checking that the camera works, points the right way and is exposed well.
  *
- * Deliberately *not* a detection display. Detections arrive at whatever rate the
- * detector manages (a few per second) and are delivered a full inference behind the
- * frame they came from, while the aircraft keeps moving — so any marker drawn here
- * trails the live picture and reads as "the object is here" when it means "it was
- * there a moment ago".
- * Detections are judged on the approval card instead, which shows a native-resolution
- * crop frozen at the instant of detection.
+ * It doesn't mark detections. They're found some time after the frame they came from, while the drone keeps
+ * moving, so a box here would be in the wrong place. The operator judges them by their crop instead.
  */
-export function VideoPanel({ videoRef }: {
-  videoRef: RefObject<HTMLVideoElement>;
-}) {
-  const state = useGcsStore((s) => s.streamState);
+export function VideoPanel() {
+  const on = useGcsStore((s) => s.videoOn);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [live, setLive] = useState(false);
+
+  useEffect(() => {
+    if (!on) return;
+    const stopping = new AbortController();
+    void playVideo(canvas.current!, stopping.signal, setLive);
+    return () => {
+      stopping.abort();
+      setLive(false);
+    };
+  }, [on]);
 
   return (
     <div className="relative flex h-full w-full items-center justify-center
                     border border-bg-border bg-black/40">
-      {/* tabIndex -1 so the video can never take focus and swallow [A]/[R]. */}
-      <video ref={videoRef} tabIndex={-1} autoPlay muted playsInline
-             className="max-h-full max-w-full" />
-      {/* Sized and weighted to be readable at a glance across the tent, and given
-          its own dark backing so it stays legible over a paused frame of any
-          brightness rather than only over the empty black panel. */}
-      {state !== 'live' && (
+      <canvas ref={canvas} className={clsx('h-full w-full object-contain', !live && 'opacity-30')} />
+      {/* Big and on its own dark backing, so it can be read from across the tent over any picture. */}
+      {!live && (
         <div className="absolute rounded bg-black/75 px-5 py-3 font-mono text-2xl
                         font-bold uppercase tracking-[0.15em] text-white
                         shadow-lg ring-1 ring-white/25">
-          {state === 'connecting' ? 'Connecting…' : 'Stream off'}
+          {on ? 'No picture' : 'Stream off'}
         </div>
       )}
     </div>

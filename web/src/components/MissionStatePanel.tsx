@@ -7,13 +7,13 @@ const STATE_TONE: Record<string, string> = {
   scan: 'text-accent-amber',
   localize: 'text-accent-amber',
   deliver: 'text-accent-amber',
-  deploy: 'text-accent-red',
   return: 'text-accent-green',
+  aborted: 'text-accent-red',
 };
 
 export function MissionStatePanel() {
-  const state = useGcsStore((s) => s.missionState);
-  const fix = useGcsStore((s) => s.droneFix);
+  const state = useGcsStore((s) => s.state?.mission_state);
+  const drone = useGcsStore((s) => s.state?.drone);
 
   return (
     <section className="border border-bg-border bg-bg-panel p-4 space-y-3">
@@ -32,8 +32,8 @@ export function MissionStatePanel() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 font-mono text-xs">
-        <Field label="Drone Lat" value={fix?.latitude.toFixed(6) ?? '—'} />
-        <Field label="Drone Lon" value={fix?.longitude.toFixed(6) ?? '—'} />
+        <Field label="Drone Lat" value={drone?.lat.toFixed(6) ?? '—'} />
+        <Field label="Drone Lon" value={drone?.lon.toFixed(6) ?? '—'} />
       </div>
     </section>
   );

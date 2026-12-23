@@ -1,7 +1,5 @@
-import { useEffect, useRef } from 'react';
 import { ConnectionStatus } from './components/ConnectionStatus';
 import { ConfirmationPanel } from './components/ConfirmationPanel';
-import { SahiProgressPanel } from './components/SahiProgressPanel';
 import { MissionStatePanel } from './components/MissionStatePanel';
 import { PathProgressPanel } from './components/PathProgressPanel';
 import { EndLapsButton } from './components/EndLapsButton';
@@ -10,29 +8,23 @@ import { PendingDetectionPanel } from './components/PendingDetectionPanel';
 import { DetectionImage } from './components/DetectionImage';
 import { VideoPanel } from './components/VideoPanel';
 import { StreamToggle } from './components/StreamToggle';
-import { MosaicDownloadPanel } from './components/MosaicDownloadPanel';
 import { useGcsStore } from './store/useGcsStore';
-import { connect } from './net/client';
 
 export default function App() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const pending = useGcsStore((s) => s.activePending);
-
-  useEffect(() => {
-    connect();
-  }, []);
+  // Only while connected: the mission may have moved on from a question that was on the page when the link dropped.
+  const question = useGcsStore((s) => (s.connected ? s.state!.question : null));
 
   return (
     <div
       className={
         'grid h-full grid-rows-[72px_1fr] bg-bg-base ' +
-        (pending ? 'grid-cols-[260px_1fr_360px]' : 'grid-cols-[260px_1fr]')
+        (question ? 'grid-cols-[260px_1fr_360px]' : 'grid-cols-[260px_1fr]')
       }
     >
       <header className={
         'relative row-start-1 flex items-center justify-center border-b ' +
         'border-bg-border bg-black px-2 ' +
-        (pending ? 'col-span-3' : 'col-span-2')
+        (question ? 'col-span-3' : 'col-span-2')
       }>
         <img
           src="/ohio-state-logo.png"
@@ -57,22 +49,20 @@ export default function App() {
         <EndLapsButton />
         <ReturnHomeSlider />
         <ConfirmationPanel />
-        <SahiProgressPanel />
-        <StreamToggle videoRef={videoRef} />
-        <MosaicDownloadPanel />
+        <StreamToggle />
       </aside>
 
       <main className="col-start-2 row-start-2 min-h-0 p-3">
-        <VideoPanel videoRef={videoRef} />
+        <VideoPanel />
       </main>
 
-      {pending && (
-        <aside className="col-start-3 row-start-2 flex min-h-0 flex-col gap-3
+      {question && (
+        <aside key={question.id} className="col-start-3 row-start-2 flex min-h-0 flex-col gap-3
                           overflow-y-auto border-l border-bg-border p-3">
           <div className="min-h-0 flex-1">
-            <DetectionImage />
+            <DetectionImage question={question} />
           </div>
-          <PendingDetectionPanel />
+          <PendingDetectionPanel question={question} />
         </aside>
       )}
     </div>

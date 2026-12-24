@@ -6,56 +6,77 @@ export interface Position {
   alt: number;
 }
 
+export interface Drone extends Position {
+  /** Degrees clockwise from north. */
+  heading: number;
+  /** Meters per second over the ground. */
+  speed: number;
+  /** Charge left, from 0 to 1. */
+  battery: number;
+  /** Whether the safety pilot is flying it, or has taken over from this mission. */
+  pilot_in_control: boolean;
+  /** When it last sent its position, by the same clock as `now`. */
+  last_heard: number;
+}
+
 export interface PathProgress {
   phase: string;
-  /** Number of points already reached. */
+  /** Every point, in the order they're flown. */
+  route: Position[];
+  /** How many of them have been reached. */
   completed: number;
-  /** One-based point being approached, or null when complete. */
-  target: number | null;
-  total: number;
-  /** Latitude and longitude of the ends of the segment being flown. */
-  segment_start: [number, number] | null;
-  segment_end: [number, number] | null;
+  /** Meters per second it's meant to be flown at. */
+  speed: number;
 }
 
-/** Which of the last few frames each target was seen in. It's confirmed once enough of them saw it. */
+/** What the detector has seen lately of the targets that are still being looked for. */
 export interface ConfirmWindow {
-  /** How many of the frames have to see a target to confirm it. */
+  /** How many frames it's been given so far. */
+  checked: number;
+  /** How many of the last frames have to see a new target before it's confirmed. */
   required: number;
-  /** How many frames count. */
-  window: number;
-  /** How many there have been so far, up to `window`. */
-  frames: number;
-  classes: ConfirmClass[];
+  /** For each kind of target, which of the last frames saw one, oldest first. Only sightings at one place count. */
+  seen: Record<string, boolean[]>;
 }
 
-export interface ConfirmClass {
-  name: string;
-  /** Oldest frame first. */
-  hits: boolean[];
-  confirmed: boolean;
-}
-
-/** A target the operator is being asked about. Its picture is at /crop/<id>.jpg. */
-export interface Question {
+/** A target the operator has been asked about, as it looks from every sighting of it so far. */
+export interface Target {
   id: string;
   label: string;
   position: Position;
   confidence: number;
-  /** How many frames it's been seen in. Its position is their average. */
+  /** How many frames it's been seen in. Its position and confidence are their average. */
   hits: number;
-  /** Seconds the operator has to answer, or 0 for as long as they like. */
-  timeout: number;
-  seconds_left: number | null;
+  /** The address of its picture, which changes whenever there's a better one. */
+  picture: string;
 }
 
 /** Everything the page shows. What a mission reports is missing until it has reported it. */
 export interface ServerState {
   mission_state?: string;
   path_progress?: PathProgress;
-  confirm_window?: ConfirmWindow;
-  drone: Position;
-  question: Question | null;
+  laps?: { done: number; total: number };
+  /** Null when the detector isn't looking for anything. */
+  confirm_window?: ConfirmWindow | null;
+  /** When the drone took off, by the same clock as `now`. */
+  took_off?: number;
+  /** Where the payload is being dropped. */
+  drop_point?: Position;
+  delivered?: boolean;
+  /** Where the finished map was saved, on the computer that flies the mission. */
+  map?: string;
+  /** The server's clock, in seconds. */
+  now: number;
+  drone: Drone;
+  home: Position;
+  /** How much has come from the camera so far. A camera plugged into the computer has no bytes to count. */
+  camera: { frames: number; bytes: number | null };
+  /** The ones waiting for an answer. */
+  targets: Target[];
+  /** The ones the operator can take back rejecting. */
+  rejected: Target[];
+  /** How long the operator has left to answer, or null for as long as they like. */
+  seconds_to_answer: number | null;
   /** The buttons the mission has been told about, until it makes them ready again. */
   pressed: string[];
 }

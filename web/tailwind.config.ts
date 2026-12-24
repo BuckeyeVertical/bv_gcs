@@ -3,40 +3,21 @@ import type { Config } from 'tailwindcss';
 const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
+    // The only breakpoint: below this there's no room for the column beside the video.
+    screens: { narrow: { max: '900px' } },
     extend: {
       colors: {
-        // Palantir-style dark palette: near-black bg, blue accents, alert red/amber.
-        bg: {
-          base: '#0a0c10',
-          panel: '#11151c',
-          raised: '#161b24',
-          border: '#1f2632',
-        },
-        ink: {
-          primary: '#e6edf3',
-          muted: '#8b95a5',
-          dim: '#5a6473',
-        },
-        accent: {
-          blue: '#4a9eff',
-          cyan: '#52d1ff',
-          green: '#3fb950',
-          amber: '#f0883e',
-          red: '#f85149',
-        },
+        ground: '#0c0d0f',
+        panel: '#15171a',
+        raised: '#23262b',
+        line: '#2c3035',
+        ink: { DEFAULT: '#f4f5f6', soft: '#a8aeb6', faint: '#757c85' },
+        // Only for what needs the operator: targets, and anything waiting on them.
+        attention: '#ffd11f',
+        // Only for returning home, and for a lost link.
+        scarlet: '#ba0c2f',
       },
-      // System stacks only — the ground laptop has no internet over Herelink, so a
-      // webfont CDN would just stall and fall back to these anyway.
-      fontFamily: {
-        sans: [
-          'system-ui', '-apple-system', 'Segoe UI', 'Roboto',
-          'Helvetica Neue', 'sans-serif',
-        ],
-        mono: [
-          'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas',
-          'DejaVu Sans Mono', 'monospace',
-        ],
-      },
+      fontFamily: { sans: ['"Archivo Variable"', 'system-ui', 'sans-serif'] },
     },
   },
   plugins: [],

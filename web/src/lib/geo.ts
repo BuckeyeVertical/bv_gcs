@@ -1,49 +1,54 @@
-const R_EARTH_M = 6_371_000;
+import type { PathProgress, Position } from '../net/types';
 
-const toRad = (deg: number) => (deg * Math.PI) / 180;
-const toDeg = (rad: number) => (rad * 180) / Math.PI;
+const EARTH_R_M = 6_378_137;
+/** Stops a drawing with next to nothing in it from zooming all the way in. */
+const MOST_PX_PER_M = 1.5;
 
-export function haversineMeters(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R_EARTH_M * Math.asin(Math.sqrt(a));
+type Place = Pick<Position, 'lat' | 'lon'>;
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** How far `to` is to the east and to the north of `from` in meters, treating the ground as flat. */
+function offset(from: Place, to: Place): [number, number] {
+  return [
+    EARTH_R_M * radians(to.lon - from.lon) * Math.cos(radians(from.lat)),
+    EARTH_R_M * radians(to.lat - from.lat),
+  ];
 }
 
-export function bearingDeg(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const dLon = toRad(lon2 - lon1);
-  const y = Math.sin(dLon) * Math.cos(toRad(lat2));
-  const x =
-    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
-    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
-  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+export function distance(from: Place, to: Place): number {
+  return Math.hypot(...offset(from, to));
 }
 
-/** Fraction of the way from start to end, projected onto the local path line. */
-export function segmentFraction(
-  latitude: number,
-  longitude: number,
-  start: [number, number],
-  end: [number, number],
-): number {
-  const meanLat = toRad((start[0] + end[0]) / 2);
-  const x = toRad(longitude - start[1]) * Math.cos(meanLat) * R_EARTH_M;
-  const y = toRad(latitude - start[0]) * R_EARTH_M;
-  const dx = toRad(end[1] - start[1]) * Math.cos(meanLat) * R_EARTH_M;
-  const dy = toRad(end[0] - start[0]) * R_EARTH_M;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared === 0) return 0;
-  return Math.max(0, Math.min(1, (x * dx + y * dy) / lengthSquared));
+/** How far the drone still has to fly to finish a route. */
+export function metersLeft(drone: Place, { route, completed }: PathProgress): number {
+  const ahead = [drone, ...route.slice(completed)];
+  return ahead.slice(1).reduce((sum, point, i) => sum + distance(ahead[i], point), 0);
+}
+
+export interface View {
+  toPixels: (place: Place) => [number, number];
+  pixelsPerMeter: number;
+}
+
+/** Fits places into a drawing of this size, with north at the top. */
+export function fit(places: Place[], width: number, height: number, margin: number): View {
+  const offsets = places.map((place) => offset(places[0], place));
+  const [west, east] = [Math.min(...offsets.map(([e]) => e)), Math.max(...offsets.map(([e]) => e))];
+  const [south, north] = [Math.min(...offsets.map(([, n]) => n)), Math.max(...offsets.map(([, n]) => n))];
+  const pixelsPerMeter = Math.min(
+    (width - 2 * margin) / (east - west),
+    (height - 2 * margin) / (north - south),
+    MOST_PX_PER_M,
+  );
+  return {
+    pixelsPerMeter,
+    toPixels: (place) => {
+      const [e, n] = offset(places[0], place);
+      return [
+        width / 2 + (e - (west + east) / 2) * pixelsPerMeter,
+        height / 2 - (n - (south + north) / 2) * pixelsPerMeter,
+      ];
+    },
+  };
 }

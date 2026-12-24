@@ -1,12 +1,36 @@
+/* Bundled with the page, because the ground computer has no internet in flight. */
+@import '@fontsource-variable/archivo';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* The height between the bars at the top and the bottom. */
+    --stage-height: calc(100vh - 137px);
+  }
   html, body, #root {
     height: 100%;
   }
   body {
-    -webkit-font-smoothing: antialiased;
+    @apply bg-ground font-sans text-sm text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-white;
+  }
+}
+
+@layer components {
+  /* The video gets all the height there is, and the column beside it gets the width that leaves over. */
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max(320px, 20vw, min(480px, 100vw - var(--stage-height) * 16 / 9));
+  }
+  @media screen(narrow) {
+    .stage {
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    }
   }
 }

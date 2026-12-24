@@ -1,3 +1,4 @@
+import { withLatest } from '../lib/rate';
 import { useGcsStore } from '../store/useGcsStore';
 import type { ServerState } from './types';
 
@@ -16,7 +17,7 @@ export function connect() {
     clearTimeout(silence);
     ws.onmessage = ws.onclose = null;
     ws.close();
-    useGcsStore.setState({ connected: false });
+    useGcsStore.setState({ connected: false, recent: [] });
     setTimeout(connect, RECONNECT_MS);
   }
 
@@ -24,7 +25,8 @@ export function connect() {
   ws.onmessage = (event) => {
     clearTimeout(silence);
     silence = setTimeout(lost, SILENCE_MS);
-    useGcsStore.setState({ connected: true, state: JSON.parse(event.data) as ServerState });
+    const state = JSON.parse(event.data) as ServerState;
+    useGcsStore.setState(({ recent }) => ({ connected: true, state, heardAt: Date.now(), recent: withLatest(recent, state) }));
   };
   socket = ws;
 }
@@ -34,7 +36,10 @@ export function press(button: string) {
   socket.send(JSON.stringify({ type: 'press', button }));
 }
 
-/** Answers the question with this id. The server ignores it if that question isn't being asked any more. */
-export function answer(question: string, approved: boolean) {
-  socket.send(JSON.stringify({ type: 'answer', question, approved }));
+/**
+ * Answers about a target, or takes back rejecting it if approved is null. The server ignores it if the mission has
+ * stopped asking about that one.
+ */
+export function answer(target: string, approved: boolean | null) {
+  socket.send(JSON.stringify({ type: 'answer', target, approved }));
 }
